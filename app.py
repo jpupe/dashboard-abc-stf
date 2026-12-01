@@ -238,8 +238,7 @@ with st.sidebar:
     dec_opcoes = dec[(dec["Classe"].isin(f_classe)) & (dec["Ano"].between(*f_ano))]["Decisão"].tolist()
     f_dec = st.multiselect("Decisão (vazio = todas)", dec_opcoes)
     st.markdown("---")
-    st.caption("O painel lê apenas o banco validável (output 2). As classificações são provisórias até a "
-               "validação da pesquisadora.")
+    st.caption("O painel lê apenas o banco final, com as classificações revisadas e aprovadas pela pesquisadora.")
 
 decf = dec[(dec["Classe"].isin(f_classe)) & (dec["Ano"].between(*f_ano))]
 if f_dec:
@@ -261,18 +260,11 @@ st.markdown("""
 st.markdown('<div class="titulo-painel">Painel das Decisões do STF em Direito Minerário</div>',
             unsafe_allow_html=True)
 
-total_val = npz["Validado"].sum()
-if total_val < len(npz):
-    st.warning(f"Pré-preenchimento assistido por IA: {len(npz) - total_val} de {len(npz)} classificações "
-               "(núcleo × princípio) ainda não foram validadas pela pesquisadora. Os resultados são provisórios.",
-               icon="⚠️")
-
-k1, k2, k3, k4 = st.columns(4)
+k1, k2, k3 = st.columns(3)
 k1.metric("Decisões", len(decf))
 k2.metric("Núcleos decisórios analisados", len(nucf))
 per = decf["Data"].dropna()
 k3.metric("Período coberto", f"{per.min():%Y}–{per.max():%Y}" if len(per) else "—")
-k4.metric("Classificações validadas", f"{int(npzf['Validado'].sum())} de {len(npzf)}")
 
 aba_painel, aba_abc, aba_tempo, aba_ficha, aba_sobre = st.tabs(
     ["Painel geral", "Índice A/B/C", "Linha do tempo", "Ficha da decisão", "Sobre o método"])
@@ -388,7 +380,6 @@ with aba_painel:
     st.markdown('<div class="secao">Princípios por núcleo decisório</div>', unsafe_allow_html=True)
     ttab = npzf.sort_values(["Decisão", "Núcleo", "px"]).copy()
     ttab["Decisão / núcleo"] = ttab["Decisão"].map(esc) + "<br><small>" + ttab["Título do núcleo"].map(esc) + "</small>"
-    ttab["Validação"] = ttab["Validado"].map(lambda v: "validado" if v else '<span class="selo">pendente</span>')
     ttab["Trecho ilustrativo"] = ttab["Trecho (evidência literal)"].fillna("").map(
         lambda t: esc(t.split(" || ")[0][:420]) or "—")
     ttab["Página"] = ttab["Página PDF"].fillna("").map(lambda p: f'<span class="pag">p. {esc(p.split(" || ")[0])}</span>'
@@ -397,7 +388,7 @@ with aba_painel:
         ttab[c] = ttab[c].map(esc)
     ttab = ttab.drop(columns=["Concretização"]).rename(columns={"Concretização (rótulo)": "Concretização"})
     st.markdown(tabela_html(ttab, "tab-escura", ["Decisão / núcleo", "Princípio", "Posição", "Concretização",
-                                                 "Função simbólica", "Trecho ilustrativo", "Página", "Validação"], 520),
+                                                 "Função simbólica", "Trecho ilustrativo", "Página"], 520),
                 unsafe_allow_html=True)
 
 # ================================================================ ÍNDICE A/B/C
@@ -493,8 +484,6 @@ with aba_ficha:
                             pg = str(p.get("Página PDF") or "").split(" || ")[0]
                             st.markdown(f"> “{esc(tr[:500])}” <span class='pag'>(p. {esc(pg)})</span>",
                                         unsafe_allow_html=True)
-                        st.markdown("validado" if p["Validado"] else '<span class="selo">validação pendente</span>',
-                                    unsafe_allow_html=True)
         inc = r.get("CTRL_inconsistencias")
         if inc:
             with st.expander("Inconsistências documentais registradas no acórdão"):
@@ -519,8 +508,8 @@ propriedade** (art. 170, III) e **meio ambiente ecologicamente equilibrado** (ar
 **Como os dados foram produzidos.** O texto de cada decisão foi extraído do PDF por script (com OCR nas páginas
 escaneadas); a leitura interpretativa e o pré-preenchimento foram feitos por modelo de linguagem seguindo o capítulo de
 regras e o questionário; todos os trechos citados foram conferidos automaticamente contra o texto extraído; e toda
-classificação está sujeita à validação da pesquisadora (colunas “Concorda?”, “Correções” e “Comentário” do banco).
+classificação foi revisada e aprovada pela pesquisadora.
 """)
 
 st.markdown('<div class="rodape">Método descrito no apêndice da tese (Suzy Sousa, UFPA). Fonte: banco_ABC_STF_mineracao.xlsx. '
-            'Classificações provisórias até a validação da pesquisadora.</div>', unsafe_allow_html=True)
+            'Classificações revisadas e aprovadas pela pesquisadora.</div>', unsafe_allow_html=True)
