@@ -237,6 +237,13 @@ with st.sidebar:
     f_princ = st.multiselect("Princípio", list(PRINCIPIOS.values()), default=list(PRINCIPIOS.values()))
     dec_opcoes = dec[(dec["Classe"].isin(f_classe)) & (dec["Ano"].between(*f_ano))]["Decisão"].tolist()
     f_dec = st.multiselect("Decisão (vazio = todas)", dec_opcoes)
+    # Filtros por resultado da classificação (núcleo × princípio)
+    conc_opcoes = [ROTULO_CONCR[o] for o in ORDEM_CONCR if ROTULO_CONCR[o] in set(npz["Concretização (rótulo)"])] + \
+        sorted(set(npz["Concretização (rótulo)"]) - set(ROTULO_CONCR.values()))
+    f_conc = st.multiselect("Concretização normativa", conc_opcoes, default=conc_opcoes)
+    fs_opcoes = [o for o in ORDEM_FS if o in set(npz["Função simbólica"])] + \
+        sorted(set(npz["Função simbólica"]) - set(ORDEM_FS))
+    f_fs = st.multiselect("Função simbólica", fs_opcoes, default=fs_opcoes)
     st.markdown("---")
     st.caption("O painel lê apenas o banco final, com as classificações revisadas e aprovadas pela pesquisadora.")
 
@@ -244,8 +251,17 @@ decf = dec[(dec["Classe"].isin(f_classe)) & (dec["Ano"].between(*f_ano))]
 if f_dec:
     decf = decf[decf["Decisão"].isin(f_dec)]
 ids = set(decf["ID_decisao"])
-npzf = npz[npz["ID_decisao"].isin(ids) & npz["Princípio"].isin(f_princ)]
-nucf = nuc[nuc["ID_decisao"].isin(ids)]
+npzf = npz[npz["ID_decisao"].isin(ids) & npz["Princípio"].isin(f_princ)
+           & npz["Concretização (rótulo)"].isin(f_conc) & npz["Função simbólica"].isin(f_fs)]
+# Com os filtros de concretização ou de função simbólica restringidos, o painel mostra só as decisões
+# e os núcleos que têm ao menos uma classificação (núcleo × princípio) nas categorias escolhidas.
+if len(f_conc) < len(conc_opcoes) or len(f_fs) < len(fs_opcoes):
+    decf = decf[decf["ID_decisao"].isin(set(npzf["ID_decisao"]))]
+    ids = set(decf["ID_decisao"])
+    chaves = set(zip(npzf["ID_decisao"], npzf["Núcleo"]))
+    nucf = nuc[[(d, n) in chaves for d, n in zip(nuc["ID_decisao"], nuc["Núcleo"])]]
+else:
+    nucf = nuc[nuc["ID_decisao"].isin(ids)]
 
 # ================================================================== cabeçalho
 st.markdown("""
