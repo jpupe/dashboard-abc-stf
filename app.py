@@ -449,24 +449,44 @@ with aba_abc:
 # ================================================================ LINHA DO TEMPO
 with aba_tempo:
     st.markdown('<div class="secao">Linha do tempo das decisões</div>', unsafe_allow_html=True)
+    princ_disp = [n for n in PRINCIPIOS.values() if n in f_princ] or list(PRINCIPIOS.values())
+    princ_tl = st.radio("Colorir as decisões pela concretização de:", princ_disp, horizontal=True,
+                        index=len(princ_disp) - 1)
+    px_tl = next(k for k, v in PRINCIPIOS.items() if v == princ_tl)
     tl = decf.dropna(subset=["Data"]).copy()
-    melhor = npz[npz["px"] == "MA"].groupby("ID_decisao")["Concretização (rótulo)"].agg(
+    # melhor categoria de concretização entre os núcleos da decisão, para o princípio escolhido
+    melhor = npzf[npzf["px"] == px_tl].groupby("ID_decisao")["Concretização (rótulo)"].agg(
         lambda s: next((ROTULO_CONCR[o] for o in ORDEM_CONCR if ROTULO_CONCR[o] in set(s)), s.iloc[0]))
-    tl["Meio ambiente (melhor núcleo)"] = tl["ID_decisao"].map(melhor).fillna("—")
-    fig = px.scatter(tl, x="Data", y="Classe", color="Meio ambiente (melhor núcleo)", hover_name="Decisão",
-                     hover_data={"S01_objeto": True, "Classe": False}, color_discrete_map=COR_CONCR, height=420,
-                     category_orders={"Meio ambiente (melhor núcleo)": list(COR_CONCR)})
-    fig.update_traces(marker=dict(size=16, line=dict(width=1, color="white")))
-    fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), legend=dict(orientation="h", y=-0.2), yaxis_title=None,
-                      xaxis_title=None)
+    col_cor = f"{princ_tl} (melhor núcleo)"
+    tl[col_cor] = tl["ID_decisao"].map(melhor).fillna("Fora dos filtros")
+    fig = px.scatter(tl, x="Data", y="Classe", color=col_cor, hover_name="Decisão",
+                     hover_data={"S01_objeto": True, "Classe": False},
+                     color_discrete_map={**COR_CONCR, "Fora dos filtros": "#F4F4F4"}, height=420,
+                     category_orders={col_cor: list(COR_CONCR) + ["Fora dos filtros"]})
+    fig.update_traces(marker=dict(size=16, line=dict(width=1, color="#9AA5B1")))
+    fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), legend=dict(orientation="h", y=-0.2, title=None),
+                      yaxis_title=None, xaxis_title=None)
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-    por_ano = npzf[npzf["Concretização (rótulo)"].isin(["Concretização institucional", "Concretização no caso"])] \
-        .groupby(["Ano", "Princípio"]).size().reset_index(name="Núcleos concretizadores")
+
+    st.markdown('<div class="secao">Concretização normativa por ano, para cada princípio</div>',
+                unsafe_allow_html=True)
+    por_ano = npzf.groupby(["Ano", "Princípio", "Concretização (rótulo)"]).size().reset_index(name="Núcleos")
     if len(por_ano):
-        fig = px.bar(por_ano, x="Ano", y="Núcleos concretizadores", color="Princípio", height=280,
-                     color_discrete_sequence=["#7F6000", "#833C0B", "#2E7D32"])
-        fig.update_layout(margin=dict(l=0, r=0, t=10, b=0))
+        por_ano["Ano"] = por_ano["Ano"].astype(int).astype(str)
+        ordem_c = [c for c in COR_CONCR if c in set(por_ano["Concretização (rótulo)"])]
+        fig = px.bar(por_ano, x="Ano", y="Núcleos", color="Concretização (rótulo)", facet_row="Princípio",
+                     color_discrete_map=COR_CONCR, height=180 * por_ano["Princípio"].nunique() + 80,
+                     category_orders={"Concretização (rótulo)": ordem_c,
+                                      "Princípio": [p for p in PRINCIPIOS.values() if p in set(por_ano["Princípio"])],
+                                      "Ano": sorted(por_ano["Ano"].unique())})
+        fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1], font=dict(size=13)))
+        fig.update_yaxes(title=None, dtick=1)
+        fig.update_layout(margin=dict(l=0, r=0, t=20, b=0), legend=dict(orientation="h", y=-0.12, title=None),
+                          xaxis_title=None)
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+        st.caption("Cada barra soma os núcleos decisórios julgados no ano, por categoria de concretização normativa. "
+                   "Interesse nacional e função social da propriedade não chegam a ser concretizados em nenhum núcleo; "
+                   "por isso aparecem só como presença contextual ou não mobilizados.")
 
 # ================================================================ FICHA
 with aba_ficha:
